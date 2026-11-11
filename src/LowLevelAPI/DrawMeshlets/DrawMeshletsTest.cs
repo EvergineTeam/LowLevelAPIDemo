@@ -171,9 +171,9 @@ namespace DrawMeshlets
             // ----------------------------
             // Make them meshlets!
             // ----------------------------
-            nuint maxMeshlets = MeshOptNative.meshopt_buildMeshletsBound(meshNumIndices, kMaxVertices, kMaxTriangles);
+            nuint maxMeshlets = MeshOptimizer.BuildMeshletsBound(meshNumIndices, kMaxVertices, kMaxTriangles);
 
-            meshopt_Meshlet[] meshlets = new meshopt_Meshlet[maxMeshlets];
+            Meshlet[] meshlets = new Meshlet[maxMeshlets];
             uint[] meshletVertices = new uint[maxMeshlets * kMaxVertices];
             byte[] meshletTriangles = new byte[maxMeshlets * kMaxTriangles * 3];
             Vector3[] positions = attrib.Vertices.ToArray();
@@ -183,13 +183,13 @@ namespace DrawMeshlets
 
             unsafe
             {
-                meshopt_Meshlet* pMeshlets = (meshopt_Meshlet*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(meshlets));
+                Meshlet* pMeshlets = (Meshlet*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(meshlets));
                 uint* pMeshletVertices = (uint*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(meshletVertices));
                 byte* pMeshletTriangles = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(meshletTriangles));
                 uint* pIndices = (uint*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(indices));
                 float* pVertsAsFloats = (float*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(attrib.Vertices.ToArray()));
 
-                this.meshletCount = MeshOptNative.meshopt_buildMeshlets(
+                this.meshletCount = MeshOptimizer.BuildMeshlets(
                     pMeshlets,
                     pMeshletVertices,
                     pMeshletTriangles,
@@ -206,24 +206,24 @@ namespace DrawMeshlets
                 for (int i = 0; i < (int)this.meshletCount; i++)
                 {
                     var m = meshlets[i];
-                    meshopt_Bounds b = MeshOptNative.meshopt_computeMeshletBounds(
-                                                                                 pMeshletVertices + m.vertex_offset,
-                                                                                 pMeshletTriangles + m.triangle_offset,
-                                                                                 m.triangle_count,
+                    Bounds b = MeshOptimizer.ComputeMeshletBounds(
+                                                                                 pMeshletVertices + m.VertexOffset,
+                                                                                 pMeshletTriangles + m.TriangleOffset,
+                                                                                 m.TriangleCount,
                                                                                  pVertsAsFloats,
                                                                                  meshNumVertices,
                                                                                  (uint)sizeof(Vector3)
                                                                                 );
                     meshletBounds[i] = new MeshletBounds()
                     {
-                        Center = new Vector3(b.center[0], b.center[1], b.center[2]),
-                        Radius = b.radius,
+                        Center = new Vector3(b.Center[0], b.Center[1], b.Center[2]),
+                        Radius = b.Radius,
                     };
                 }
 
                 var last = meshlets[this.meshletCount - 1];
-                Array.Resize(ref meshletVertices, (int)(last.vertex_offset + last.vertex_count));
-                Array.Resize(ref meshletTriangles, (int)(last.triangle_offset + ((last.triangle_count * 3 + 3) & ~3)));
+                Array.Resize(ref meshletVertices, (int)(last.VertexOffset + last.VertexCount));
+                Array.Resize(ref meshletTriangles, (int)(last.TriangleOffset + ((last.TriangleCount * 3 + 3) & ~3)));
                 Array.Resize(ref meshlets, (int)this.meshletCount);
 
                 // Repack triangles from 3 consecutive bytes to 4-byte uint to
@@ -235,9 +235,9 @@ namespace DrawMeshlets
                     uint triangleOffset = (uint)meshletTrianglesAuxiliar.Count;
 
                     // Repack to uint
-                    for (uint i = 0; i < meshlets[m].triangle_count; i++)
+                    for (uint i = 0; i < meshlets[m].TriangleCount; i++)
                     {
-                        uint baseIdx = meshlets[m].triangle_offset;
+                        uint baseIdx = meshlets[m].TriangleOffset;
                         uint i0 = 3 * i + baseIdx + 0;
                         uint i1 = 3 * i + baseIdx + 1;
                         uint i2 = 3 * i + baseIdx + 2;
@@ -254,7 +254,7 @@ namespace DrawMeshlets
                     }
 
                     // Update triangle offset for current meshlet (en el array original)
-                    meshlets[m].triangle_offset = triangleOffset;
+                    meshlets[m].TriangleOffset = triangleOffset;
                 }
 
                 meshletTrianglesU32 = meshletTrianglesAuxiliar.ToArray();
@@ -285,11 +285,11 @@ namespace DrawMeshlets
             this.positionBuffer = this.graphicsContext.Factory.CreateBuffer(positions, ref positionBufferDescription);
 
             // Meshlet Buffer
-            var meshletBufferDescription = new BufferDescription((uint)(Unsafe.SizeOf<meshopt_Meshlet>() * meshlets.Length),
+            var meshletBufferDescription = new BufferDescription((uint)(Unsafe.SizeOf<Meshlet>() * meshlets.Length),
                                                                   BufferFlags.BufferStructured | BufferFlags.ShaderResource,
                                                                   ResourceUsage.Default,
                                                                   ResourceCpuAccess.None,
-                                                                  Unsafe.SizeOf<meshopt_Meshlet>());
+                                                                  Unsafe.SizeOf<Meshlet>());
             this.meshletBuffer = this.graphicsContext.Factory.CreateBuffer(meshlets, ref meshletBufferDescription);
 
             // Meshlet vertices Buffer
